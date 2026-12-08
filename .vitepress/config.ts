@@ -329,6 +329,12 @@ export default defineConfig({
     },
   },
   async buildEnd(siteConfig) {
+    // 逐页生成 OG 图：1000+ 页时这一步的峰值内存会超过 Vercel 8 GB 构建容器，
+    // 进程被内核 OOM 杀掉（日志里表现为 [BUILD_UTILS_SPAWN_SIGKILL]）。
+    // 默认跳过，社交卡片回落到站点级 /og.png；需要时本地 WITH_OG_IMAGES=1 再生成。
+    if (process.env.WITH_OG_IMAGES !== '1')
+      return
+
     await buildEndGenerateOpenGraphImages({
       baseUrl: targetDomain,
       category: {
