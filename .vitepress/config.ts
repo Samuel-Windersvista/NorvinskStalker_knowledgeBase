@@ -12,96 +12,29 @@ import { githubRepoLink, siteDescription, siteName, targetDomain } from '../meta
 import { creatorNames, creatorUsernames } from './creators'
 import { sidebar } from './docsMetadata.json'
 
-const allowedHtmlTags = new Set(['a', 'br', 'details', 'img', 'kbd', 'span', 'summary'])
-const allowedMarkdownComponents = new Set([
-  'HomePage',
-  'TocList',
-  'NolebaseGitChangelog',
-  'NolebaseGitContributors',
-  'NolebasePageProperties',
-  'NolebasePagePropertiesEditor',
+
+// markdown-it 渲染后可能残留内容里的裸 `<tag>`（多行行内代码被断行拆坏时尤其明显），
+// 这些裸标签会被 Vue 当成组件/元素解析。渲染结果里只放行标准 HTML 与已知组件标签，
+// 其余 `<` 一律转义，避免整站构建因 “Element is missing end tag” 失败。
+const renderableHtmlTags = new Set([
+  // markdown-it 默认渲染出的标签
+  'a', 'b', 'blockquote', 'br', 'code', 'dd', 'del', 'div', 'dl', 'dt', 'em', 'h1', 'h2', 'h3', 'h4', 'h5',
+  'h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'pre', 'q', 's', 'small', 'span', 'strong',
+  'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul',
+  // 允许在 Markdown 里直接书写的 HTML 标签
+  'details',
+  // nolebase / 站点组件
+  'HomePage', 'TocList', 'NolebaseGitChangelog', 'NolebaseGitContributors', 'NolebasePageProperties',
+  'NolebasePagePropertiesEditor', 'NolebaseUnlazyImg', 'VPNolebaseInlineLinkPreview',
 ])
 
-function escapeUnsafeAngleBracketsInLine(line: string) {
-  let result = ''
-  let index = 0
-  let inlineCodeDelimiter = ''
-
-  while (index < line.length) {
-    if (line[index] === '`') {
-      let delimiterLength = 1
-      while (line[index + delimiterLength] === '`')
-        delimiterLength++
-
-      const delimiter = line.slice(index, index + delimiterLength)
-      if (!inlineCodeDelimiter)
-        inlineCodeDelimiter = delimiter
-      else if (inlineCodeDelimiter === delimiter)
-        inlineCodeDelimiter = ''
-
-      result += delimiter
-      index += delimiterLength
-      continue
-    }
-
-    if (!inlineCodeDelimiter && line[index] === '<') {
-      const rest = line.slice(index)
-
-      if (rest.startsWith('<!--') || rest.startsWith('<!') || rest.startsWith('<?')) {
-        result += '<'
-        index++
-        continue
-      }
-
-      if (/^<https?:\/\/[^\s>]+>/.test(rest) || /^<mailto:[^\s>]+>/.test(rest)) {
-        result += '<'
-        index++
-        continue
-      }
-
-      const tagMatch = rest.match(/^<\/?([A-Za-z][A-Za-z0-9-]*)(?=[\s/>])/)
-      if (tagMatch) {
-        const tagName = tagMatch[1]
-        if (allowedHtmlTags.has(tagName.toLowerCase()) || allowedMarkdownComponents.has(tagName)) {
-          result += '<'
-          index++
-          continue
-        }
-      }
-
-      result += '&lt;'
-      index++
-      continue
-    }
-
-    result += line[index]
-    index++
-  }
-
-  return result
-}
-
-function escapeUnsafeAngleBrackets(source: string) {
-  const lines = source.split(/\r?\n/u)
-  let fenceDelimiter = ''
-
-  return lines.map((line) => {
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/u)
-    if (fenceMatch) {
-      const currentDelimiter = fenceMatch[1]
-      if (!fenceDelimiter)
-        fenceDelimiter = currentDelimiter
-      else if (currentDelimiter[0] === fenceDelimiter[0] && currentDelimiter.length >= fenceDelimiter.length)
-        fenceDelimiter = ''
-
-      return line
-    }
-
-    if (fenceDelimiter)
-      return line
-
-    return escapeUnsafeAngleBracketsInLine(line)
-  }).join('\n')
+function escapeUnknownHtmlTags(html: string) {
+  return html
+    .replace(/<(\/?)([A-Za-z][A-Za-z0-9_-]*)(?=[\s/>])/g, (match, slash: string, tag: string) => {
+      return renderableHtmlTags.has(tag) ? match : `&lt;${slash}${tag}`
+    })
+    // 论文/文章正文里的 `{{ ... }}` 会被 Vue 当成插值表达式解析；转成实体，显示仍是原样。
+    .replace(/\{\{/g, '&#123;&#123;')
 }
 
 export default defineConfig({
@@ -119,7 +52,7 @@ export default defineConfig({
   },
   lang: 'zh-CN',
   appearance: 'dark',
-  srcExclude: ['**/node_modules/**', '**/dist/**', 'docs/**'],
+  srcExclude: ['**/node_modules/**', '**/dist/**', 'docs/**', '**/copilot/**'],
   title: siteName,
   description: siteDescription,
   ignoreDeadLinks: true,
@@ -311,10 +244,6 @@ export default defineConfig({
     },
     math: true,
     config: (md) => {
-      md.core.ruler.before('normalize', 'escape-unsafe-angle-brackets', (state) => {
-        state.src = escapeUnsafeAngleBrackets(state.src)
-      })
-
       md.use(MarkdownItFootnote)
       md.use(MarkdownItMathjax3)
       md.use(BiDirectionalLinks({
@@ -326,6 +255,9 @@ export default defineConfig({
       md.use(InlineLinkPreviewElementTransform, {
         tag: 'VPNolebaseInlineLinkPreview',
       })
+
+      const originalRender = md.render.bind(md)
+      ;(md as any).render = (src: string, env: any) => escapeUnknownHtmlTags(originalRender(src, env))
     },
   },
   async buildEnd(siteConfig) {
