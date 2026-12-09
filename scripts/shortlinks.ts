@@ -44,14 +44,8 @@ async function loadRegistry(): Promise<Record<string, number>> {
 }
 
 function encodeRoute(mdPath: string): string {
-  const route = `${mdPath.replace(/\.md$/u, '.html')}`
-  // 逐段严格编码：Vercel 的 destination 里如果出现 ( ) 之类未编码的保留字符，
-  // 会被当成 path-to-regexp 的可选分组而报 invalid-route-destination-segment。
-  const encoded = route
-    .split('/')
-    .map(segment => encodeURIComponent(segment).replace(/[!'()*]/gu, ch => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`))
-    .join('/')
-  return `/${encoded}`
+  const route = `/${mdPath.replace(/\.md$/u, '.html')}`
+  return encodeURI(route)
 }
 
 export async function updateShortlinks(): Promise<void> {
