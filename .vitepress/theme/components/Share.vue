@@ -1,29 +1,95 @@
 <script lang="ts" setup>
 import { useClipboard } from '@vueuse/core'
-import { useData, useRoute } from 'vitepress'
-import { computed } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vitepress'
+import { plainTargetDomain } from '../../../metadata'
 
-// 短链由 scripts/shortlinks.ts 生成：每篇文档一个稳定编号，站点根目录的 vercel.json
-// 把 /n/<编号> 重写到真实页面。原来的 Hyphen + /to/* 依赖 Netlify Function，
-// 迁到 Vercel 后那条路是断的，这里改成自建的短链。
-const { page } = useData()
+interface HyphenResp<T> {
+  data: T
+}
+interface HyphenNewShortURLResp {
+  url: string
+  shortUrl: string
+}
+
+const APIHost = 'https://api.ayaka.io/hyphen'
+const newUrlEndpoint = `${APIHost}/api/v1/url`
+const queryUrlEndpoint = `${APIHost}/api/v1/url/full`
+
 const route = useRoute()
 
-const shortId = computed(() => {
-  const fm = page.value.frontmatter as { shortId?: number } | undefined
-  return fm?.shortId
-})
+async function findExistingLink(url: string): Promise<string> {
+  const res = await fetch(`${queryUrlEndpoint}?url=${url}`)
+  if (res.status !== 200) {
+    if (res.status === 404)
+      return ''
+    console.error(await res.json())
+    return ''
+  }
 
-const { copy, copied: shareSuccess } = useClipboard()
+  const resJson = await res.json()
+  return resJson.data.shortUrl as string
+}
 
-function copyShareLink() {
+async function createShareLink(url: string) {
+  const res = await fetch(newUrlEndpoint, {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+    headers: {
+      'Content-Type': 'application/json',
+    },
+  })
+
+  if (res.status !== 200) {
+    console.error(await res.json())
+    return null
+  }
+
+  const resJson = (await res.json()) as HyphenResp<HyphenNewShortURLResp>
+  return resJson.data
+}
+
+async function getShareLink(): Promise<string> {
+  // 本身就是短地址或不是生产环境的话不处理，节省资源
+  if (
+    window.location.hostname !== plainTargetDomain
+    || window.location.pathname.length <= 20
+  ) return window.location.href
+
+  const url = window.location.href
+
+  let linkHash = ''
+  const existingLink = await findExistingLink(url)
+  if (existingLink !== '') {
+    linkHash = existingLink
+  }
+  else {
+    const newLink = await createShareLink(url)
+    if (newLink === null)
+      return window.location.href
+    linkHash = newLink.shortUrl
+  }
+
+  return `${window.location.origin}/to/${linkHash}`
+}
+
+const shareLink = ref('')
+watch(() => route.path, async (val, oldVal, onCleanup) => {
   if (typeof window === 'undefined')
     return
-  const id = shortId.value
-  const url = id
-    ? `${window.location.origin}/n/${id}`
-    : `${window.location.origin}${route.path}`
-  copy(url)
+  shareLink.value = ''
+  let cleanup = false
+  onCleanup(() => cleanup = true)
+
+  const link = await getShareLink()
+  if (cleanup)
+    return
+  shareLink.value = link
+}, { immediate: true })
+
+const { copy, copied: shareSuccess } = useClipboard()
+function copyShareLink() {
+  copy(shareLink.value)
 }
 </script>
 
@@ -33,9 +99,9 @@ function copyShareLink() {
     text="$vp-c-text-1"
     :class="[
       shareSuccess ? '!text-green-400' : '',
-      'hover:sm:text-$vp-c-brand',
+      shareLink ? 'hover:sm:text-$vp-c-brand' : '!cursor-wait',
     ]"
-    :disabled="shareSuccess"
+    :disabled="!shareLink || shareSuccess"
     @click="copyShareLink()"
   >
     <Transition
@@ -49,11 +115,11 @@ function copyShareLink() {
     >
       <span v-if="shareSuccess" flex items-center space-x-1>
         <span class="i-octicon:checkbox-16" />
-        <span>已复制短链</span>
+        <span>复制成功</span>
       </span>
       <span v-else flex items-center space-x-1>
         <span class="i-octicon:share-16" />
-        <span>复制短链</span>
+        <span>分享此页</span>
       </span>
     </Transition>
   </button>

@@ -10,53 +10,7 @@ import { UnlazyImages } from '@nolebase/markdown-it-unlazy-img'
 
 import { githubRepoLink, siteDescription, siteName, targetDomain } from '../metadata'
 import { creatorNames, creatorUsernames } from './creators'
-import { sidebar as docsSidebar } from './docsMetadata.json'
-import shortlinks from './shortlinks.json'
-
-// 侧边栏：整棵树（1201 项）会原样序列化进每个页面的站点数据，并把 1201 个 <a>
-// 渲染进每页 HTML，单页约 1 MB。这里改成「按目录的平铺列表」：每页只带自己所在
-// 文件夹的条目（文件夹作为一个指向其首页的链接），不再嵌套；总数据量仍是每页
-// 一份页面清单，但 DOM 从 1201 项降到几十项。
-function firstLinkOf(nodes: any[]): string | undefined {
-  for (const node of nodes ?? []) {
-    if (node.link)
-      return node.link
-    const deeper = firstLinkOf(node.items)
-    if (deeper)
-      return deeper
-  }
-  return undefined
-}
-
-function flattenItems(items: any[]): any[] {
-  const out: any[] = []
-  for (const item of items ?? []) {
-    const link = item.link ?? firstLinkOf(item.items)
-    if (link)
-      out.push({ text: item.text, link })
-  }
-  return out
-}
-
-function buildSidebarMap(nodes: any[], parentKey: string, map: Record<string, any[]>): Record<string, any[]> {
-  for (const node of nodes ?? []) {
-    if (!node.items?.length)
-      continue
-    const key = `${parentKey}${node.text ?? node.index}/`
-    map[key] = flattenItems(node.items)
-    buildSidebarMap(node.items, key, map)
-  }
-  return map
-}
-
-const sidebar = {
-  '/': flattenItems(docsSidebar),
-  '/笔记/': flattenItems(docsSidebar),
-  ...buildSidebarMap(docsSidebar, '/笔记/', {}),
-} as Record<string, any[]>
-
-const shortlinkMap = shortlinks as Record<string, string>
-
+import { sidebar } from './docsMetadata.json'
 
 const allowedHtmlTags = new Set(['a', 'br', 'details', 'img', 'kbd', 'span', 'summary'])
 const allowedMarkdownComponents = new Set([
@@ -373,14 +327,6 @@ export default defineConfig({
         tag: 'VPNolebaseInlineLinkPreview',
       })
     },
-  },
-  transformPageData(pageData) {
-    const id = shortlinkMap[pageData.relativePath]
-    if (id) {
-      pageData.shortId = id
-      // 只有 frontmatter 会被序列化进页面数据，客户端组件从这里取
-      pageData.frontmatter.shortId = id
-    }
   },
   async buildEnd(siteConfig) {
     // 逐页生成 OG 图：1000+ 页时这一步的峰值内存会超过 Vercel 8 GB 构建容器，

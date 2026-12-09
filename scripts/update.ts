@@ -10,7 +10,6 @@ import matter from 'gray-matter'
 import uniq from 'lodash/uniq'
 import TagsAlias from '../.vitepress/docsTagsAlias.json'
 import type { ArticleTree, DocsMetadata, DocsTagsAlias, Tag } from './types/metadata'
-import { updateShortlinks } from './shortlinks'
 
 const dir = './'
 const target = '笔记/'
@@ -362,8 +361,6 @@ async function run() {
   console.log('processed sidebar sort in', `${(new Date()).getTime() - now}ms`)
 
   await fs.writeJSON(join(DIR_VITEPRESS, 'docsMetadata.json'), docsMetadata, { spaces: 2 })
-
-  await updateShortlinks()
 }
 
 run().catch((err) => {
