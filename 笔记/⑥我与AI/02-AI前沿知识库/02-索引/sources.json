@@ -1,0 +1,125 @@
+{
+ "probed": "2026-12-04",
+ "reachable": [
+  {
+   "id": "openai-news",
+   "url": "https://openai.com/news/rss.xml",
+   "kind": "rss",
+   "note": "1442 条",
+   "enabled": true
+  },
+  {
+   "id": "deepmind-blog",
+   "url": "https://deepmind.google/blog/rss.xml",
+   "kind": "rss",
+   "enabled": true
+  },
+  {
+   "id": "google-ai-blog",
+   "url": "https://blog.google/technology/ai/rss/",
+   "kind": "rss",
+   "enabled": true
+  },
+  {
+   "id": "google-research",
+   "url": "https://research.google/blog/rss/",
+   "kind": "rss",
+   "note": "下载 200，条目解析 0，需换 selector",
+   "enabled": true
+  },
+  {
+   "id": "nvidia-dev",
+   "url": "https://developer.nvidia.com/blog/feed/",
+   "kind": "rss",
+   "note": "100 条/769KB",
+   "enabled": true
+  },
+  {
+   "id": "msr-blog",
+   "url": "https://www.microsoft.com/en-us/research/blog/feed/",
+   "kind": "rss",
+   "enabled": true
+  },
+  {
+   "id": "langchain-blog",
+   "url": "https://www.langchain.com/blog/rss.xml",
+   "kind": "rss",
+   "enabled": true
+  },
+  {
+   "id": "aws-ml",
+   "url": "https://aws.amazon.com/blogs/machine-learning/feed/",
+   "kind": "rss",
+   "enabled": true
+  },
+  {
+   "id": "cursor-changelog",
+   "url": "https://cursor.com/changelog/rss.xml",
+   "kind": "rss",
+   "weekly": false,
+   "note": " 产品 changelog，不进每周文章选取"
+  },
+  {
+   "id": "anthropic-eng",
+   "url": "https://www.anthropic.com/engineering/<slug>",
+   "kind": "html+slug",
+   "note": "无 RSS；sitemap 只有 /news/"
+  },
+  {
+   "id": "arxiv-api",
+   "url": "http://export.arxiv.org/api/query",
+   "kind": "api",
+   "note": "PDF 下载需 curl --ssl-no-revoke"
+  },
+  {
+   "id": "hn-algolia",
+   "url": "https://hn.algolia.com/api/v1/search_by_date",
+   "kind": "api"
+  },
+  {
+   "id": "github-api",
+   "url": "https://api.github.com/search/repositories",
+   "kind": "api"
+  },
+  {
+   "id": "qwen-sitemap",
+   "url": "https://qwenlm.github.io/en/sitemap.xml",
+   "kind": "sitemap"
+  },
+  {
+   "id": "deepseek-news",
+   "url": "https://api-docs.deepseek.com/news",
+   "kind": "html"
+  },
+  {
+   "id": "vllm-blog",
+   "url": "https://vllm-project.github.io/",
+   "kind": "html"
+  }
+ ],
+ "blocked": [
+  {
+   "id": "huggingface",
+   "url": "https://huggingface.co",
+   "reason": "TCP connect timeout 21s"
+  },
+  {
+   "id": "mistral",
+   "url": "https://mistral.ai/news/rss",
+   "reason": "connect timeout"
+  },
+  {
+   "id": "xai",
+   "url": "https://x.ai/news",
+   "reason": "connect timeout 21s"
+  }
+ ],
+ "weekly": {
+  "days": 30,
+  "perSource": 5,
+  "total": 15,
+  "minWords": 800,
+  "updated": "2026-12-04",
+  "note": "select.mjs 读取本节参数；enabled=false 或 weekly=false 的源不参与每周选取"
+ }
+}

@@ -1,0 +1,1 @@
+01-文章/02-效率与成本/2026-12-03-fine-tuning-an-open-model-on-our-docs-agent-s-traces.md | Chat LangChain 用生产 traces 造 128 题基准（每题 8 次取均分，答错倒扣 0.5），以 answer-only DPO 微调 GLM 5.3 Flash：得分 0.679→0.735（GPT-6.1 Sol 0.748），比 Sol 便宜 83%（$12 vs $192/千题），线上 groundedness 领先但延迟约两倍（>30s 占比首周 18.7%，加简洁指令后降到 5.9%） | 微调,评测,成本,agent
